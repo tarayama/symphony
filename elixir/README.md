@@ -13,15 +13,15 @@ This directory contains the current Elixir/OTP implementation of Symphony, based
 
 ## How it works
 
-1. Polls Linear for candidate work
+1. Polls the issue tracker (Linear or GitHub Issues) for candidate work
 2. Creates a workspace per issue
 3. Launches Codex in [App Server mode](https://developers.openai.com/codex/app-server/) inside the
    workspace
 4. Sends a workflow prompt to Codex
 5. Keeps Codex working on the issue until the work is done
 
-During app-server sessions, Symphony also serves a client-side `linear_graphql` tool so that repo
-skills can make raw Linear GraphQL calls.
+During app-server sessions, Symphony also serves a client-side tracker tool (`linear_graphql` for
+Linear, `github_graphql` for GitHub) so that repo skills can make raw GraphQL API calls.
 
 If a claimed issue moves to a terminal state (`Done`, `Closed`, `Cancelled`, or `Duplicate`),
 Symphony stops the active agent for that issue and cleans up matching workspaces.
@@ -88,7 +88,7 @@ Optional flags:
 The `WORKFLOW.md` file uses YAML front matter for configuration, plus a Markdown body used as the
 Codex session prompt.
 
-Minimal example:
+Minimal example (Linear):
 
 ```md
 ---
@@ -111,6 +111,42 @@ You are working on a Linear issue {{ issue.identifier }}.
 
 Title: {{ issue.title }} Body: {{ issue.description }}
 ```
+
+Minimal example (GitHub Projects V2):
+
+```md
+---
+tracker:
+  kind: github
+  owner: "your-org"
+  project_number: 1
+  active_states:
+    - Todo
+    - In Progress
+  terminal_states:
+    - Done
+    - Closed
+workspace:
+  root: ~/code/workspaces
+hooks:
+  after_create: |
+    git clone git@github.com:your-org/your-repo.git .
+agent:
+  max_concurrent_agents: 10
+  max_turns: 20
+codex:
+  command: codex app-server
+---
+
+You are working on GitHub issue {{ issue.identifier }}.
+
+Title: {{ issue.title }} Body: {{ issue.description }}
+```
+
+For GitHub Issues, set the `GITHUB_TOKEN` environment variable with a personal access token that has
+`repo` and `project` scopes. Symphony uses a GitHub Projects V2 board to track workflow state: the
+`active_states` and `terminal_states` refer to Status field option names on the project board.
+`project_number` is the number visible in the project URL (e.g., `https://github.com/orgs/your-org/projects/1`).
 
 Notes:
 

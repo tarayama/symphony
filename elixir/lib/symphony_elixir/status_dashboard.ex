@@ -393,13 +393,28 @@ defmodule SymphonyElixir.StatusDashboard do
   end
 
   defp format_project_link_lines do
+    tracker = Config.settings!().tracker
+
     project_part =
-      case Config.settings!().tracker.project_slug do
-        project_slug when is_binary(project_slug) and project_slug != "" ->
-          colorize(linear_project_url(project_slug), @ansi_cyan)
+      case tracker.kind do
+        "github" ->
+          case {tracker.owner, tracker.project_number} do
+            {owner, number} when is_binary(owner) and owner != "" and is_integer(number) ->
+              owner_type = SymphonyElixir.GitHub.Client.owner_type() || :user
+              colorize(github_project_url(owner, number, owner_type), @ansi_cyan)
+
+            _ ->
+              colorize("n/a", @ansi_gray)
+          end
 
         _ ->
-          colorize("n/a", @ansi_gray)
+          case tracker.project_slug do
+            project_slug when is_binary(project_slug) and project_slug != "" ->
+              colorize(linear_project_url(project_slug), @ansi_cyan)
+
+            _ ->
+              colorize("n/a", @ansi_gray)
+          end
       end
 
     project_line = colorize("│ Project: ", @ansi_bold) <> project_part
@@ -428,6 +443,8 @@ defmodule SymphonyElixir.StatusDashboard do
   end
 
   defp linear_project_url(project_slug), do: "https://linear.app/project/#{project_slug}/issues"
+  defp github_project_url(owner, number, :org), do: "https://github.com/orgs/#{owner}/projects/#{number}"
+  defp github_project_url(owner, number, _), do: "https://github.com/users/#{owner}/projects/#{number}"
 
   defp dashboard_url do
     dashboard_url(Config.settings!().server.host, Config.server_port(), HttpServer.bound_port())

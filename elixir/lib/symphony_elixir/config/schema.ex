@@ -46,9 +46,12 @@ defmodule SymphonyElixir.Config.Schema do
 
     embedded_schema do
       field(:kind, :string)
-      field(:endpoint, :string, default: "https://api.linear.app/graphql")
+      field(:endpoint, :string)
       field(:api_key, :string)
       field(:project_slug, :string)
+      field(:repository, :string)
+      field(:owner, :string)
+      field(:project_number, :integer)
       field(:assignee, :string)
       field(:required_labels, {:array, :string}, default: [])
       field(:active_states, {:array, :string}, default: ["Todo", "In Progress"])
@@ -60,7 +63,7 @@ defmodule SymphonyElixir.Config.Schema do
       schema
       |> cast(
         attrs,
-        [:kind, :endpoint, :api_key, :project_slug, :assignee, :required_labels, :active_states, :terminal_states],
+        [:kind, :endpoint, :api_key, :project_slug, :repository, :owner, :project_number, :assignee, :required_labels, :active_states, :terminal_states],
         empty_values: []
       )
       |> update_change(:required_labels, fn labels ->
@@ -372,10 +375,20 @@ defmodule SymphonyElixir.Config.Schema do
   end
 
   defp finalize_settings(settings) do
+    {api_key_env_fallback, assignee_env_fallback, endpoint_default} =
+      case settings.tracker.kind do
+        "github" ->
+          {System.get_env("GITHUB_TOKEN"), System.get_env("GITHUB_ASSIGNEE"), "https://api.github.com"}
+
+        _ ->
+          {System.get_env("LINEAR_API_KEY"), System.get_env("LINEAR_ASSIGNEE"), "https://api.linear.app/graphql"}
+      end
+
     tracker = %{
       settings.tracker
-      | api_key: resolve_secret_setting(settings.tracker.api_key, System.get_env("LINEAR_API_KEY")),
-        assignee: resolve_secret_setting(settings.tracker.assignee, System.get_env("LINEAR_ASSIGNEE"))
+      | api_key: resolve_secret_setting(settings.tracker.api_key, api_key_env_fallback),
+        assignee: resolve_secret_setting(settings.tracker.assignee, assignee_env_fallback),
+        endpoint: settings.tracker.endpoint || endpoint_default
     }
 
     workspace = %{

@@ -58,10 +58,14 @@ defmodule SymphonyElixir.LogFile do
   end
 
   defp remove_default_console_handler do
-    case :logger.remove_handler(:default) do
-      :ok -> :ok
-      {:error, {:not_found, :default}} -> :ok
-      {:error, _reason} -> :ok
+    if Application.get_env(:symphony_elixir, :keep_console_log, false) do
+      :ok
+    else
+      case :logger.remove_handler(:default) do
+        :ok -> :ok
+        {:error, {:not_found, :default}} -> :ok
+        {:error, _reason} -> :ok
+      end
     end
   end
 
